@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>聊天室 · {{ nickname }}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="who">
+      <span class="dot"></span>
+      <strong>{{ nickname }}</strong>
+    </div>
+    <a href="{{ url_for('logout') }}">退出登录</a>
+  </header>
+
+  <section class="chat-pane">
+    <div class="messages" id="messages">
+      {% if backfilled %}
+        <div class="banner">热窗口为空，已从持久层回填最近 200 条</div>
+      {% endif %}
+
+      <div class="more-row">
+        <button class="link-btn" id="loadMore" type="button">加载更早的消息</button>
+      </div>
+
+      {% for m in messages %}
+        <div class="msg{% if m.nick == nickname %} mine{% endif %}" data-seq="{{ m.seq }}">
+          <div class="avatar">{{ m.nick[0] }}</div>
+          <div class="body">
+            <div class="meta"><span class="who-name">{{ m.nick }}</span>{{ m.time }}</div>
+            <div class="text">{{ m.content }}</div>
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+
+    <div class="composer">
+      <input id="input" maxlength="{{ max_content }}" autocomplete="off"
+             placeholder="说点什么…（Enter 发送）">
+      <span class="counter" id="counter">0/{{ max_content }}</span>
+      <button id="sendBtn" type="button">发送</button>
+    </div>
+  </section>
+
+  <aside class="side">
+    <h2>在线用户</h2>
+    <div class="online-count"><span id="onlineCount">{{ online|length }}</span> <small>人</small></div>
+    <ul class="members" id="members">
+      {% for n in online %}
+        <li><span class="dot"></span>{{ n }}</li>
+      {% endfor %}
+    </ul>
+  </aside>
+
+  <div class="toast" id="toast"></div>
+</div>
+
+<script>
+const messagesEl = document.getElementById('messages');
+const inputEl = document.getElementById('input');
+const sendBtn = document.getElementById('sendBtn');
+const counterEl = document.getElementById('counter');
+const toastEl = document.getElementById('toast');
+const loadMoreBtn = document.getElementById('loadMore');
+const onlineCountEl = document.getElementById('onlineCount');
+const membersEl = document.getElementById('members');
+
+const MAX_CONTENT = {{ max_content }};
+const FLOOD_WINDOW = {{ flood_window }};
+const MINE = {{ nickname|tojson }};
+
+let toastTimer = null;
+function toast(text, isError) {
+  toastEl.textContent = text;
+  toastEl.className = 'toast show' + (isError ? ' error' : '');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { toastEl.className = 'toast'; }, 2600);
+}
+
+function scrollBottom() { messagesEl.scrollTop = messagesEl.scrollHeight; }
+
+function updateCounter() {
+  counterEl.textContent = inputEl.value.length + '/' + MAX_CONTENT;
+}
+
+function makeMsg(m) {
+  const wrap = document.createElement('div');
+  wrap.className = 'msg' + (m.nick === MINE ? ' mine' : '');
+  wrap.dataset.seq = m.seq;
+
+  const avatar = document.createElement('div');
+  avatar.className = 'avatar';
+  avatar.textContent = (m.nick || '?').slice(0, 1);
+
+  const body = document.createElement('div');
+  body.className = 'body';
+
+  const meta = document.createElement('div');
+  meta.className = 'meta';
+  const who = document.createElement('span');
+  who.className = 'who-name';
+  who.textContent = m.nick;
+  meta.appendChild(who);
+  meta.appendChild(document.createTextNode(m.time));
+
+  const text = document.createElement('div');
+  text.className = 'text';
+  text.textContent = m.content;
+
+  body.appendChild(meta);
+  body.appendChild(text);
+  wrap.appendChild(avatar);
+  wrap.appendChild(body);
+  return wrap;
+}
+
+async function send() {
+  const content = inputEl.value.trim();
+  if (!content) { return; }
+  if (content.length > MAX_CONTENT) {
+    toast('单条不超过 ' + MAX_CONTENT + ' 字', true);
+    return;
+  }
+  sendBtn.disabled = true;
+  try {
+    const res = await fetch('/send', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ content })
+    });
+    const data = await res.json();
+    if (res.status === 429) {
+      toast('相同内容 ' + FLOOD_WINDOW + ' 秒内只能发一次，请 ' + data.remain + ' 秒后再发', true);
+      return;
+    }
+    if (!res.ok || !data.ok) {
+      toast('发送失败：' + (data.reason || res.status), true);
+      return;
+    }
+    messagesEl.appendChild(makeMsg(data.message));
+    inputEl.value = '';
+    updateCounter();
+    scrollBottom();
+  } catch (err) {
+    toast('网络异常，请重试', true);
+  } finally {
+    sendBtn.disabled = false;
+    inputEl.focus();
+  }
+}
+
+async function loadHistory() {
+  const first = messagesEl.querySelector('.msg');
+  if (!first) { toast('已经是最早的消息了'); return; }
+  loadMoreBtn.disabled = true;
+  try {
+    const res = await fetch('/history?before=' + first.dataset.seq);
+    const data = await res.json();
+    if (!res.ok) { toast(data.message || '历史消息暂不可用', true); return; }
+    if (!data.items.length) {
+      toast('已经是最早的消息了');
+      loadMoreBtn.textContent = '已经到最早一条了';
+      return;
+    }
+    const frag = document.createDocumentFragment();
+    data.items.forEach(m => frag.appendChild(makeMsg(m)));
+    messagesEl.insertBefore(frag, first);
+    if (!data.has_more) {
+      loadMoreBtn.textContent = '已经到最早一条了';
+      loadMoreBtn.disabled = true;
+    } else {
+      loadMoreBtn.disabled = false;
+    }
+  } catch (err) {
+    toast('网络异常，请重试', true);
+  } finally {
+    if (loadMoreBtn.textContent !== '已经到最早一条了') { loadMoreBtn.disabled = false; }
+  }
+}
+
+async function refreshOnline() {
+  try {
+    const res = await fetch('/online');
+    if (!res.ok) { return; }
+    const data = await res.json();
+    onlineCountEl.textContent = data.count;
+    membersEl.innerHTML = '';
+    data.members.forEach(n => {
+      const li = document.createElement('li');
+      const dot = document.createElement('span');
+      dot.className = 'dot';
+      li.appendChild(dot);
+      li.appendChild(document.createTextNode(n));
+      membersEl.appendChild(li);
+    });
+  } catch (err) { /* 轮询失败静默处理 */ }
+}
+
+sendBtn.addEventListener('click', send);
+loadMoreBtn.addEventListener('click', loadHistory);
+inputEl.addEventListener('input', updateCounter);
+inputEl.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); }
+});
+
+updateCounter();
+scrollBottom();
+setInterval(refreshOnline, 8000);
+</script>
+</body>
+</html>

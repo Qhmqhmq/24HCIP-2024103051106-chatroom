@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>登录 · 内部聊天室</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body class="centered">
+  <main class="card login-card">
+    <h1>内部聊天室</h1>
+    <p class="sub">输入昵称即可进入。昵称 1-32 个字符，重复的昵称会被拒绝。</p>
+
+    {% if error %}
+      <div class="alert" role="alert">{{ error }}</div>
+    {% endif %}
+
+    <form method="post" action="{{ url_for('login_post') }}" class="stack">
+      <label for="nickname">昵称</label>
+      <input id="nickname" name="nickname" maxlength="32" autocomplete="off"
+             autofocus placeholder="例如：张三">
+      <button type="submit">进入聊天室</button>
+    </form>
+
+    <ul class="hints">
+      <li>登录成功后 30 分钟内无操作需要重新登录</li>
+      <li>同一昵称 120 秒内不能重复发送相同内容</li>
+      <li>单条消息不超过 500 字</li>
+    </ul>
+  </main>
+</body>
+</html>
