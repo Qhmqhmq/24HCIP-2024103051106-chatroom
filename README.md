@@ -81,7 +81,7 @@ python scripts/capture_screenshots.py  # 重新生成 docs/screenshots
 | N2 | 发送 P95 ≤ 100ms 且不随历史量增长 | 完成 | P95 28.7ms，后 100 条比前 100 条还快 7.6ms |
 | N3 | 落地时延 ≤ 3s | 完成 | P95 2ms，最大 4ms |
 | N4 | 清空 Redis 可重建，对账差异 0 | 完成 | 47 昵称 / 200 条 / seq 2075，差异 0 |
-| D1 | GitHub 仓库，README + .gitignore + ≥6 次提交 | 本地完成，待推送 | 本地 7 次提交（`git log --oneline`） |
+| D1 | GitHub 仓库，README + .gitignore + ≥6 次提交 | 完成 | [仓库](https://github.com/Qhmqhmq/24HCIP-2024103051106-chatroom)，9 次提交 |
 | D2 | 建库建表脚本可直接执行 | 完成 | `sql/01_schema.sql` |
 | D3 | 架构图、六条流向、表与 key 清单、一致性策略 | 完成 | `docs/architecture.md`、`docs/data-architecture.md` |
 | D4 | Trae 过程证据 | 待补 | 需在 Trae 内置终端与源代码管理面板自行截图 |
