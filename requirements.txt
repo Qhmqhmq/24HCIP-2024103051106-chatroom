@@ -1,0 +1,7 @@
+Flask==2.3.3
+pymysql==1.1.1
+redis==4.6.0
+python-dotenv==1.0.1
+
+# 测试脚本用（scripts/ 下的并发与延迟验证）
+requests==2.32.3
