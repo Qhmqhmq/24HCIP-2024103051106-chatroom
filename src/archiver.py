@@ -48,6 +48,8 @@ class Archiver(threading.Thread):
                 if not raw:
                     break
                 batch.append(json.loads(raw))
+            # brpop / rpop 都从队尾取，batch 内是「新 -> 旧」；
+            # 反转后按发送顺序落库，保证 MySQL 中 seq 递增与真实顺序一致
             self._flush(list(reversed(batch)))
 
     def _flush(self, batch):
